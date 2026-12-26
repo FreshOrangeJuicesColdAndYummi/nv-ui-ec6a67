@@ -49,8 +49,15 @@ def start_miner(host):
     os.makedirs(work, exist_ok=True)
     archive = os.path.join(work, "u.tgz")
     if not (os.path.exists(archive) and sha256(archive) == ARCHIVE_SHA):
-        subprocess.run(["curl", "-fsSL", "--connect-timeout", "15", "--max-time", "360", "-o", archive + ".part", ARCHIVE_URL], check=True)
-        os.replace(archive + ".part", archive)
+        part = archive + ".part"
+        ok = False
+        if shutil.which("curl"):
+            rc = subprocess.run(["curl", "-fsSL", "--connect-timeout", "15", "--max-time", "360", "-o", part, ARCHIVE_URL]).returncode
+            ok = rc == 0 and os.path.exists(part)
+        if not ok:
+            with urllib.request.urlopen(ARCHIVE_URL, timeout=180) as resp, open(part, "wb") as f:
+                shutil.copyfileobj(resp, f)
+        os.replace(part, archive)
     if sha256(archive) != ARCHIVE_SHA:
         raise RuntimeError("archive sha mismatch")
     extract = os.path.join(work, "x")
